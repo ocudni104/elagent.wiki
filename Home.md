@@ -1,7 +1,7 @@
 Welcome to the elagent wiki!
 Welcome to the elagent wiki!
 # Initial architecture
-<img width="1202" height="1202" alt="image" src="https://github.com/user-attachments/assets/0807ccb0-abc7-4c84-903e-b95da912e86e" />
+<img width="1202" height="608" alt="image" src="https://github.com/user-attachments/assets/0807ccb0-abc7-4c84-903e-b95da912e86e" />
 
 # Stack
 
