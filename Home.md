@@ -1,131 +1,457 @@
-Welcome to the elagent wiki!<html><head></head><body><h1>🧠 Westats — Architecture Overview (Extended / Networking-Oriented)</h1><blockquote><p><strong>Objetivo dual</strong></p><ol><li><p>Validar producto (decision engine)</p></li><li><p>Practicar arquitectura real (networking, edge, security, AI)</p></li></ol></blockquote><hr><h1>🎯 1. Principios de Diseño (Actualizados)</h1><ul><li><p><strong>Decision Engine First</strong></p></li><li><p><strong>Edge-aware architecture (Gateway + WAF)</strong></p></li><li><p><strong>Serverless execution, centralized control</strong></p></li><li><p><strong>Microservices where they add learning value</strong></p></li><li><p><strong>AI-ready (LLM + RAG desde diseño, no como parche)</strong></p></li></ul><hr><h1>🌍 2. C4 — System Context (Extended)</h1><pre><code class="language-mermaid">flowchart TB
+# Westats — Architecture (C4 Model, Detailed)
+
+---
+
+# 1. C4 Level 1 — System Context
+
+```mermaid
+flowchart TB
 
 User["Creator (User)"]
 
 Westats["Westats Platform"]
 
 YouTube["YouTube API"]
-LLM["LLM Providers (OpenAI / Local)"]
+LLM["LLM Provider"]
 
-User --&gt; Westats
-Westats --&gt; YouTube
-Westats --&gt; LLM
-</code></pre><hr><h1>🧱 3. C4 — Container Architecture (Networking + AI)</h1><pre><code class="language-mermaid">flowchart TB
+User --> Westats
+Westats --> YouTube
+Westats --> LLM
+```
 
-%% ===== EDGE LAYER =====
+## Description
+
+Westats is a platform that:
+
+* Connects to YouTube channels
+* Processes performance data
+* Produces insights and actions
+* Optionally augments reasoning with LLMs
+
+External systems:
+
+* YouTube → data source
+* LLM provider → reasoning / NLP
+
+---
+
+# 2. C4 Level 2 — Container Diagram
+
+```mermaid
+flowchart TB
+
+%% ===== EDGE =====
 subgraph EDGE["Edge Layer"]
-
-    WAF["WAF / CDN (Cloudflare / AWS WAF)"]
+    WAF["WAF / CDN"]
     GW["Spring Cloud Gateway"]
-
 end
 
 %% ===== FRONTEND =====
 subgraph FRONTEND["Frontend"]
-
     UI["Astro + Svelte/React"]
-    BFF["Frontend BFF (Astro server endpoints)"]
-
+    BFF["Frontend BFF (Astro server)"]
 end
 
 %% ===== BACKEND =====
-subgraph BACKEND["Core Services"]
-
+subgraph BACKEND["Backend Services"]
     APP["App Service (Decision Engine)"]
     CHANNELS["Channel Service"]
     INSIGHTS["Insights Service"]
-    AUTH["Auth Service (OAuth / IDP client)"]
-
+    AUTH["Auth Service"]
 end
 
-%% ===== AI LAYER =====
+%% ===== AI =====
 subgraph AI["AI Layer"]
-
     LLM_SVC["LLM Service"]
-    RAG["RAG Service (Embeddings + Retrieval)"]
-
+    RAG["RAG Service"]
 end
 
 %% ===== WORKERS =====
-subgraph WORKERS["Async Processing"]
-
-    POLL["Polling Worker (RSS)"]
-    INGEST["Ingestion Lambda"]
-    PREP["Preparation Jobs"]
-    DIGEST["Digestion Lambda"]
-
+subgraph WORKERS["Async Workers"]
+    POLL["Polling Worker"]
+    INGEST["Ingestion Function"]
+    PREP["Preparation Job"]
+    DIGEST["Digestion Function"]
 end
 
 %% ===== DATA =====
 subgraph DATA["Data Layer"]
-
     DB[(Postgres)]
     CACHE[(Redis)]
-    VDB[(Vector DB - pgvector / Qdrant)]
-
+    VDB[(Vector DB)]
 end
 
 %% ===== EXTERNAL =====
-subgraph EXT["External"]
-
+subgraph EXT["External Systems"]
     YT["YouTube API / RSS"]
-    LLM_API["LLM Provider API"]
+    LLM_API["LLM API"]
+end
+
+User --> WAF
+WAF --> GW
+GW --> BFF
+BFF --> UI
+
+BFF --> APP
+BFF --> CHANNELS
+BFF --> INSIGHTS
+BFF --> AUTH
+
+AUTH --> YT
+
+APP --> DB
+CHANNELS --> DB
+INSIGHTS --> DB
+AUTH --> DB
+
+APP --> CACHE
+
+APP --> LLM_SVC
+LLM_SVC --> LLM_API
+LLM_SVC --> RAG
+RAG --> VDB
+
+POLL --> YT
+INGEST --> YT
+
+POLL --> DB
+INGEST --> DB
+PREP --> DB
+DIGEST --> DB
+
+APP --> INGEST
+APP --> DIGEST
+```
+
+## Description
+
+* WAF protects and filters traffic
+* Gateway handles routing and cross-cutting concerns
+* BFF is coupled to frontend and adapts responses
+* Backend services handle domain logic
+* Workers process data asynchronously
+* AI layer augments insights
+
+---
+
+# 3. C4 Level 3 — App Service (Decision Engine)
+
+```mermaid
+flowchart TB
+
+subgraph AppService
+
+API["REST API"]
+
+ORCH["Orchestration Layer"]
+
+DASH["Dashboard Builder"]
+ACTIONS["Action Engine"]
+CARDS["Card Composer"]
+STALE["Staleness Logic"]
+
+CLIENTS["Service Clients"]
 
 end
 
-%% FLOW
-User --&gt; WAF
-WAF --&gt; GW
+API --> ORCH
 
-GW --&gt; BFF
-BFF --&gt; UI
+ORCH --> DASH
+ORCH --> ACTIONS
+ORCH --> CARDS
+ORCH --> STALE
 
-BFF --&gt; APP
-BFF --&gt; CHANNELS
-BFF --&gt; INSIGHTS
-BFF --&gt; AUTH
+ORCH --> CLIENTS
+```
 
-AUTH --&gt; EXT
+## Responsibilities
 
-APP --&gt; DB
-CHANNELS --&gt; DB
-INSIGHTS --&gt; DB
+* Aggregates data from multiple services
+* Applies domain rules
+* Prioritizes actions
+* Decides what is shown to the user
+* Triggers ingestion/digestion
 
-APP --&gt; CACHE
+---
 
-%% AI connections
-APP --&gt; LLM_SVC
-LLM_SVC --&gt; LLM_API
-LLM_SVC --&gt; RAG
-RAG --&gt; VDB
+# 4. C4 Level 3 — Channel Service
 
-%% Workers
-POLL --&gt; YT
-INGEST --&gt; YT
+```mermaid
+flowchart TB
 
-POLL --&gt; DB
-INGEST --&gt; DB
-PREP --&gt; DB
-DIGEST --&gt; DB
+subgraph ChannelService
 
-APP --&gt; INGEST
-APP --&gt; DIGEST
-</code></pre><hr><h1>🧠 4. Edge &amp; Networking Layer</h1><h2>🔹 WAF / CDN</h2><ul><li><p>Cloudflare / AWS WAF</p></li><li><p>Protección:</p><ul><li><p>rate limiting</p></li><li><p>bot filtering</p></li><li><p>caching</p></li></ul></li></ul><h2>🔹 Gateway (Spring Cloud Gateway)</h2><ul><li><p>routing central</p></li><li><p>auth forwarding</p></li><li><p>observabilidad (logs, tracing)</p></li></ul><hr><h2>🔹 BFF (Frontend-coupled)</h2><p>✔ Correcto:</p><blockquote><p><strong>El BFF está acoplado al frontend (Astro)</strong></p></blockquote><ul><li><p>vive en el mismo runtime o cerca</p></li><li><p>adapta datos al UI</p></li><li><p>gestiona sesión</p></li></ul><hr><h2>🔥 Flujo real</h2><pre><code class="language-text">User → WAF → Gateway → BFF → Backend services
-</code></pre><hr><h1>🔐 5. Auth &amp; IDP Flow</h1><pre><code class="language-text">Frontend → BFF → Gateway → Auth Service → IDP (Google)
-</code></pre><ul><li><p>OAuth tokens almacenados en backend</p></li><li><p>nunca en frontend</p></li><li><p>por canal, no por usuario</p></li></ul><hr><h1>🧠 6. AI Layer (LLM + RAG)</h1><h2>🔹 LLM Service</h2><p>Responsabilidad:</p><ul><li><p>generar summaries</p></li><li><p>explicar insights</p></li><li><p>responder queries</p></li></ul><hr><h2>🔹 RAG Service</h2><p>Responsabilidad:</p><ul><li><p>contexto histórico del canal</p></li><li><p>embeddings de:</p><ul><li><p>vídeos</p></li><li><p>insights</p></li><li><p>patrones</p></li></ul></li></ul><hr><h2>Flujo:</h2><pre><code class="language-text">App → LLM Service → RAG → Vector DB → contexto → LLM
-</code></pre><hr><h2>🔥 Casos de uso</h2><ul><li><p>“¿por qué mis vídeos bajan?”</p></li><li><p>“qué tienen en común mis top vídeos”</p></li><li><p>generación de summaries</p></li></ul><hr><h1>🧱 7. Workers (Data Pipeline)</h1><h2>Flujo completo</h2><pre><code class="language-mermaid">flowchart LR
+API["Channel API"]
 
-POLL --&gt; INGEST
-INGEST --&gt; PREP
-PREP --&gt; DIGEST
-DIGEST --&gt; DB
-</code></pre><hr><h2>Responsabilidades</h2>
-Worker | Función
--- | --
-Polling | detectar vídeos
-Ingestion | traer datos
-Preparation | métricas base
-Digestion | insights/actions
+OAUTH["OAuth Manager"]
+TOKENS["Token Storage"]
+SYNC["Channel Sync Metadata"]
 
-<hr><h1>🗃️ 8. Data Layer (Extended)</h1><ul><li><p>Postgres → source of truth</p></li><li><p>Redis → cache / queue ligera</p></li><li><p>Vector DB → RAG</p></li></ul><hr><h1>⚙️ 9. Orchestration Model</h1><h2>Lightweight Control Plane</h2><ul><li><p>scheduler en App</p></li><li><p>DB-driven jobs</p></li></ul><pre><code class="language-text">channels → next_check_at → execution
-</code></pre><hr><h2>Triggers</h2><ul><li><p>cron (base)</p></li><li><p>user-trigger</p></li><li><p>event-driven (nuevo vídeo)</p></li></ul><hr><h1>🧠 10. Microservices Strategy</h1><h2>V1</h2><ul><li><p>App Service (core)</p></li><li><p>Channel Service</p></li><li><p>Auth Service</p></li></ul><hr><h2>V1+</h2><ul><li><p>Insights Service separado</p></li><li><p>LLM Service</p></li><li><p>RAG Service</p></li><li><p>Notification Service</p></li></ul><hr><h1>💸 11. Infra Strategy</h1><h2>Inicial</h2><ul><li><p>VPS / Fly.io / Render</p></li><li><p>serverless para workers</p></li><li><p>sin Kubernetes</p></li></ul><hr><h2>Evolución</h2><ul><li><p>Redis streams</p></li><li><p>separación servicios</p></li><li><p>autoscaling</p></li></ul><hr><h1>🧠 12. Key Architectural Insights</h1><ul><li><p>Edge layer introduce seguridad y práctica real</p></li><li><p>BFF está acoplado al frontend ✔</p></li><li><p>Gateway separa concerns de routing ✔</p></li><li><p>LLM no sustituye lógica → la complementa</p></li><li><p>RAG añade contexto diferencial</p></li></ul><hr><h1>⚠️ 13. Anti-patterns</h1><ul><li><p>❌ LLM como core (sin heurísticas)</p></li><li><p>❌ pipelines distribuidos complejos</p></li><li><p>❌ Webhooks sin fallback</p></li><li><p>❌ lógica en lambdas</p></li><li><p>❌ microservicios prematuros</p></li></ul><hr><h1>🎯 14. Mental Model Final</h1><blockquote><p><strong>Westats = Data Pipeline + Decision Engine + AI Layer + Edge Control</strong></p></blockquote><hr><h1>🚀 15. Next Steps</h1><ul><li><p>definir esquema de embeddings (RAG)</p></li><li><p>diseñar endpoints LLM (<code inline="">/ask</code>, <code inline="">/summary</code>)</p></li><li><p>definir reglas heurísticas base</p></li><li><p>implementar scheduler + polling</p></li></ul><hr></body></html>
+end
+
+API --> OAUTH
+OAUTH --> TOKENS
+API --> SYNC
+```
+
+## Responsibilities
+
+* Manage connected channels
+* Store OAuth tokens
+* Handle refresh logic
+* Track sync state
+
+---
+
+# 5. C4 Level 3 — Insights Service
+
+```mermaid
+flowchart TB
+
+subgraph InsightsService
+
+API["Insights API"]
+
+STORE["Insights Store"]
+ACTIONS["Actions Store"]
+CARDS["Cards Projection"]
+
+end
+
+API --> STORE
+STORE --> ACTIONS
+ACTIONS --> CARDS
+```
+
+## Responsibilities
+
+* Persist insights and actions
+* Serve read-optimized data
+* Build card representations
+
+---
+
+# 6. C4 Level 3 — Workers
+
+## 6.1 Polling Worker
+
+```mermaid
+flowchart TB
+
+FETCH["Fetch RSS"]
+PARSE["Parse Feed"]
+COMPARE["Compare with known videos"]
+EMIT["Emit new video event"]
+
+FETCH --> PARSE
+PARSE --> COMPARE
+COMPARE --> EMIT
+```
+
+---
+
+## 6.2 Ingestion Function
+
+```mermaid
+flowchart TB
+
+LOAD["Load Channel Tokens"]
+REFRESH["Refresh OAuth Token"]
+FETCH["Fetch YouTube Data"]
+STORE["Store Raw Data"]
+
+LOAD --> REFRESH
+REFRESH --> FETCH
+FETCH --> STORE
+```
+
+---
+
+## 6.3 Preparation Job
+
+```mermaid
+flowchart TB
+
+LOAD["Load Raw Data"]
+AGG["Aggregate Metrics"]
+FEATURES["Compute Features"]
+STORE["Store Prepared Data"]
+
+LOAD --> AGG
+AGG --> FEATURES
+FEATURES --> STORE
+```
+
+---
+
+## 6.4 Digestion Function
+
+```mermaid
+flowchart TB
+
+LOAD["Load Prepared Data"]
+SCORE["Compute Scores"]
+PATTERNS["Detect Patterns"]
+INSIGHTS["Generate Insights"]
+ACTIONS["Generate Actions"]
+
+LOAD --> SCORE
+SCORE --> PATTERNS
+PATTERNS --> INSIGHTS
+INSIGHTS --> ACTIONS
+```
+
+---
+
+# 7. C4 Level 3 — AI Layer
+
+```mermaid
+flowchart TB
+
+subgraph LLMService
+
+API["LLM API"]
+PROMPTS["Prompt Builder"]
+CONTEXT["Context Loader"]
+
+end
+
+subgraph RAGService
+
+EMB["Embedding Generator"]
+RETRIEVE["Retriever"]
+VSTORE["Vector Store"]
+
+end
+
+API --> PROMPTS
+PROMPTS --> CONTEXT
+CONTEXT --> RETRIEVE
+RETRIEVE --> VSTORE
+```
+
+## Responsibilities
+
+* Provide summaries
+* Answer analytical queries
+* Enrich insights with context
+
+---
+
+# 8. C4 Level 4 — Data Model
+
+```mermaid
+erDiagram
+
+USERS ||--o{ CHANNELS : owns
+CHANNELS ||--o{ VIDEOS : has
+VIDEOS ||--o{ METRICS : has
+CHANNELS ||--o{ INSIGHTS : generates
+INSIGHTS ||--o{ ACTIONS : produces
+
+CHANNELS ||--o{ SYNC_STATE : tracks
+
+VIDEOS ||--o{ VIDEO_STATS : aggregates
+
+USERS {
+  id
+}
+
+CHANNELS {
+  id
+  user_id
+  youtube_id
+  refresh_token
+}
+
+VIDEOS {
+  id
+  channel_id
+  title
+  published_at
+}
+
+METRICS {
+  video_id
+  views
+  date
+}
+
+VIDEO_STATS {
+  video_id
+  velocity
+  performance_score
+}
+
+INSIGHTS {
+  id
+  channel_id
+  type
+  confidence
+}
+
+ACTIONS {
+  id
+  insight_id
+  action_text
+}
+
+SYNC_STATE {
+  channel_id
+  last_sync_at
+  next_sync_at
+}
+```
+
+---
+
+# 9. Data Flow Summary
+
+```mermaid
+flowchart LR
+
+POLL["Polling"]
+INGEST["Ingestion"]
+PREP["Preparation"]
+DIGEST["Digestion"]
+APP["App Service"]
+UI["Frontend"]
+
+POLL --> INGEST
+INGEST --> PREP
+PREP --> DIGEST
+DIGEST --> APP
+APP --> UI
+```
+
+---
+
+# 10. Architectural Notes
+
+* BFF is coupled to frontend and handles UI composition
+* Gateway handles routing and cross-cutting concerns
+* App Service is the core decision layer
+* Workers are stateless and event-driven
+* Data is centralized in Postgres
+* AI layer is optional but integrated
+
+---
+
+# 11. Key Design Decisions
+
+* No Kafka in V1
+* No heavy control plane
+* Serverless for execution only
+* Backend controls orchestration
+* Polling + async ingestion model
+
+---
+
+# 12. Evolution Strategy
+
+* Extract Insights Service fully
+* Introduce notification service
+* Expand RAG capabilities
+* Add advanced analytics
+
+---
