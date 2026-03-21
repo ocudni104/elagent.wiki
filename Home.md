@@ -348,58 +348,56 @@ CHANNELS ||--o{ VIDEOS : has
 VIDEOS ||--o{ METRICS : has
 CHANNELS ||--o{ INSIGHTS : generates
 INSIGHTS ||--o{ ACTIONS : produces
-
 CHANNELS ||--o{ SYNC_STATE : tracks
-
 VIDEOS ||--o{ VIDEO_STATS : aggregates
 
 USERS {
-  id
+  int id
 }
 
 CHANNELS {
-  id
-  user_id
-  youtube_id
-  refresh_token
+  int id
+  int user_id
+  string youtube_id
+  string refresh_token
 }
 
 VIDEOS {
-  id
-  channel_id
-  title
-  published_at
+  int id
+  int channel_id
+  string title
+  datetime published_at
 }
 
 METRICS {
-  video_id
-  views
-  date
+  int video_id
+  int views
+  date date
 }
 
 VIDEO_STATS {
-  video_id
-  velocity
-  performance_score
+  int video_id
+  float velocity
+  float performance_score
 }
 
 INSIGHTS {
-  id
-  channel_id
-  type
-  confidence
+  int id
+  int channel_id
+  string type
+  float confidence
 }
 
 ACTIONS {
-  id
-  insight_id
-  action_text
+  int id
+  int insight_id
+  string action_text
 }
 
 SYNC_STATE {
-  channel_id
-  last_sync_at
-  next_sync_at
+  int channel_id
+  datetime last_sync_at
+  datetime next_sync_at
 }
 ```
 
