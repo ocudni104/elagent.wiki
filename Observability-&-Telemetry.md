@@ -1,4 +1,3 @@
-# Observability & Telemetry
 
 Defines:
 
@@ -14,12 +13,12 @@ Aligned with identity propagation from auth, but independent from authorization.
 <details>
 <summary><strong>Core Model</strong></summary>
 
-### Trace Context
+## Trace Context
 
 - `trace_id` → global request identifier
 - `request_id` → per-hop identifier (optional)
 
-### Identity Context
+## Identity Context
 
 - `session_id`
 - `user_id`
@@ -32,14 +31,14 @@ Aligned with identity propagation from auth, but independent from authorization.
 <details>
 <summary><strong>Context Propagation</strong></summary>
 
-### Headers
+## Headers
 
 - `X-Trace-Id`
 - `X-Request-Id`
 - `X-Session-Id`
 - `X-User-Id`
 
-### Rules
+## Rules
 
 - Always propagate context downstream
 - Edge components (BFF / Gateway) generate or override headers
@@ -52,7 +51,7 @@ Aligned with identity propagation from auth, but independent from authorization.
 <details>
 <summary><strong>Local MDC Model</strong></summary>
 
-### Purpose
+## Purpose
 
 MDC provides per-request in-process context for log correlation and request tracing.
 
@@ -83,21 +82,21 @@ MDC provides per-request in-process context for log correlation and request trac
 <details>
 <summary><strong>Lifecycle</strong></summary>
 
-### Entry (BFF)
+## Entry (BFF)
 
 - Generate `trace_id` if missing
 - Extract `session_id` and `user_id`
 - Initialize MDC
 - Propagate tracing headers downstream
 
-### Gateway
+## Gateway
 
 - Validate session
 - Enrich request context
 - Issue internal JWT
 - Forward tracing and identity context
 
-### Services
+## Services
 
 - Validate JWT
 - Rebuild MDC from:
@@ -111,7 +110,7 @@ MDC provides per-request in-process context for log correlation and request trac
 <details>
 <summary><strong>Logging</strong></summary>
 
-### Format
+## Format
 
 Structured JSON logs only:
 
