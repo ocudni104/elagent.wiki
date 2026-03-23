@@ -18,13 +18,16 @@ Westats is a platform that:
 
 ```mermaid
 flowchart LR
-    User[User / Browser]
+    User[User]
+    Browser[Browser]
     Westats[Westats Platform]
 
     YouTube[YouTube API]
     LLM[LLM Provider]
 
-    User -->|HTTPS (cookie: sid)| Westats
+    User --> Browser
+    Browser -->|sid cookie| Westats
+
     Westats --> YouTube
     Westats --> LLM
 ````
@@ -50,11 +53,11 @@ flowchart LR
     Browser[Browser]
 
     WAF[WAF]
-    Gateway[Gateway\n(Auth + JWT + Trace Entry)]
-    BFF[BFF\n(Session + UI)]
+    Gateway[Gateway]
+    BFF[BFF]
 
-    Redis[(Redis\nSession Cache)]
-    Postgres[(Postgres\nSource of Truth)]
+    Redis[(Redis)]
+    Postgres[(Postgres)]
 
     App[App Service]
     Channel[Channel Service]
@@ -66,35 +69,24 @@ flowchart LR
     YouTube[YouTube API]
     LLM[LLM Provider]
 
-    %% Entry
-    Browser -->|sid cookie + trace headers| WAF
+    Browser -->|sid cookie trace_id| WAF
     WAF --> Gateway
     Gateway --> BFF
 
-    %% Session
-    BFF -->|read/write session| Redis
-    BFF -->|refresh + persistence| Postgres
+    BFF -->|session| Redis
+    BFF -->|refresh| Postgres
 
-    %% Service calls
-    BFF -->|request + JWT + trace_id| App
+    BFF -->|JWT trace_id| App
     BFF --> Channel
     BFF --> Insights
 
-    %% Internal validation
-    App -->|validate JWT| App
-    Channel -->|validate JWT| Channel
-    Insights -->|validate JWT| Insights
-
-    %% Data
     App --> Postgres
     Channel --> Postgres
     Insights --> Postgres
 
-    %% Async
     Workers --> Postgres
     Workers --> YouTube
 
-    %% AI
     App --> AI
     AI --> LLM
 ```
