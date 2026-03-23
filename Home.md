@@ -1,446 +1,210 @@
-# Westats — Architecture (C4 Model, Detailed)
+# Westats — Architecture (C4 Model)
 
 ---
 
-# 1. C4 Level 1 — System Context
+## 1. System Context (C4 Level 1)
 
-```mermaid
-flowchart TB
-
-User["Creator (User)"]
-
-Westats["Westats Platform"]
-
-YouTube["YouTube API"]
-LLM["LLM Provider"]
-
-User --> Westats
-Westats --> YouTube
-Westats --> LLM
-```
-
-## Description
+### Description
 
 Westats is a platform that:
 
-* Connects to YouTube channels
-* Processes performance data
-* Produces insights and actions
-* Optionally augments reasoning with LLMs
+- Connects to YouTube channels
+- Processes performance data
+- Produces insights and actions
+- Optionally augments reasoning with LLMs
 
-External systems:
+### External Systems
 
-* YouTube → data source
-* LLM provider → reasoning / NLP
-
----
-
-# 2. C4 Level 2 — Container Diagram
-
-```mermaid
-flowchart TB
-
-%% ===== USER =====
-User["User (Browser)"]
-
-%% ===== EDGE =====
-subgraph EDGE["Edge Layer"]
-    WAF["WAF / CDN"]
-end
-
-%% ===== FRONTEND =====
-subgraph FRONTEND["Frontend"]
-    UI["Astro + Svelte"]
-    BFF["BFF (Astro Server Endpoints)"]
-end
-
-%% ===== BACKEND EDGE =====
-subgraph BACKEND_EDGE["Backend Edge"]
-    GW["Spring Cloud Gateway"]
-end
-
-%% ===== SERVICES =====
-subgraph SERVICES["Backend Services"]
-    APP["App Service"]
-    CHANNELS["Channel Service"]
-    INSIGHTS["Insights Service"]
-    AUTH["Auth Service"]
-end
-
-%% ===== WORKERS =====
-subgraph WORKERS["Async Workers"]
-    POLL["Polling"]
-    INGEST["Ingestion"]
-    PREP["Preparation"]
-    DIGEST["Digestion"]
-end
-
-%% ===== DATA =====
-subgraph DATA["Data"]
-    DB[(Postgres)]
-end
-
-%% ===== EXTERNAL =====
-subgraph EXT["External"]
-    YT["YouTube API"]
-end
-
-%% FLOW
-
-User --> WAF
-WAF --> UI
-UI --> BFF
-
-BFF --> GW
-GW --> APP
-GW --> CHANNELS
-GW --> INSIGHTS
-GW --> AUTH
-
-APP --> DB
-CHANNELS --> DB
-INSIGHTS --> DB
-AUTH --> DB
-
-POLL --> YT
-INGEST --> YT
-
-POLL --> DB
-INGEST --> DB
-PREP --> DB
-DIGEST --> DB
-
-APP --> INGEST
-APP --> DIGEST
-```
-
-## Description
-
-* WAF protects and filters traffic
-* Gateway handles routing and cross-cutting concerns
-* BFF is coupled to frontend and adapts responses
-* Backend services handle domain logic
-* Workers process data asynchronously
-* AI layer augments insights
+- **YouTube** → data source
+- **LLM Provider** → reasoning / NLP
 
 ---
 
-# 3. C4 Level 3 — App Service (Decision Engine)
+## 2. Container Architecture (C4 Level 2)
 
-```mermaid
-flowchart TB
+### Description
 
-subgraph AppService
-
-API["REST API"]
-
-ORCH["Orchestration Layer"]
-
-DASH["Dashboard Builder"]
-ACTIONS["Action Engine"]
-CARDS["Card Composer"]
-STALE["Staleness Logic"]
-
-CLIENTS["Service Clients"]
-
-end
-
-API --> ORCH
-
-ORCH --> DASH
-ORCH --> ACTIONS
-ORCH --> CARDS
-ORCH --> STALE
-
-ORCH --> CLIENTS
-```
-
-## Responsibilities
-
-* Aggregates data from multiple services
-* Applies domain rules
-* Prioritizes actions
-* Decides what is shown to the user
-* Triggers ingestion/digestion
+- **WAF** → traffic filtering and protection
+- **Gateway** → routing + cross-cutting concerns (auth, JWT, observability)
+- **BFF** → frontend adapter (session, UI shaping)
+- **Backend Services** → domain logic
+- **Workers** → async processing
+- **AI Layer** → optional intelligence augmentation
 
 ---
 
-# 4. C4 Level 3 — Channel Service
+## 3. Core Services (C4 Level 3)
 
-```mermaid
-flowchart TB
+<details>
+<summary><strong>App Service (Decision Engine)</strong></summary>
 
-subgraph ChannelService
+### Responsibilities
 
-API["Channel API"]
+- Aggregate data from multiple services
+- Apply domain rules
+- Prioritize actions
+- Decide user-facing outputs
+- Trigger ingestion/digestion workflows
 
-OAUTH["OAuth Manager"]
-TOKENS["Token Storage"]
-SYNC["Channel Sync Metadata"]
-
-end
-
-API --> OAUTH
-OAUTH --> TOKENS
-API --> SYNC
-```
-
-## Responsibilities
-
-* Manage connected channels
-* Store OAuth tokens
-* Handle refresh logic
-* Track sync state
+</details>
 
 ---
 
-# 5. C4 Level 3 — Insights Service
+<details>
+<summary><strong>Channel Service</strong></summary>
 
-```mermaid
-flowchart TB
+### Responsibilities
 
-subgraph InsightsService
+- Manage connected channels
+- Store OAuth tokens
+- Handle token refresh
+- Track synchronization state
 
-API["Insights API"]
-
-STORE["Insights Store"]
-ACTIONS["Actions Store"]
-CARDS["Cards Projection"]
-
-end
-
-API --> STORE
-STORE --> ACTIONS
-ACTIONS --> CARDS
-```
-
-## Responsibilities
-
-* Persist insights and actions
-* Serve read-optimized data
-* Build card representations
+</details>
 
 ---
 
-# 6. C4 Level 3 — Workers
+<details>
+<summary><strong>Insights Service</strong></summary>
 
-## 6.1 Polling Worker
+### Responsibilities
 
-```mermaid
-flowchart TB
+- Persist insights and actions
+- Serve read-optimized data
+- Build card representations
 
-FETCH["Fetch RSS"]
-PARSE["Parse Feed"]
-COMPARE["Compare with known videos"]
-EMIT["Emit new video event"]
-
-FETCH --> PARSE
-PARSE --> COMPARE
-COMPARE --> EMIT
-```
+</details>
 
 ---
 
-## 6.2 Ingestion Function
+## 4. Async Processing Layer (C4 Level 3)
 
-```mermaid
-flowchart TB
+<details>
+<summary><strong>Workers Overview</strong></summary>
 
-LOAD["Load Channel Tokens"]
-REFRESH["Refresh OAuth Token"]
-FETCH["Fetch YouTube Data"]
-STORE["Store Raw Data"]
+Workers are stateless and event-driven components responsible for data processing.
 
-LOAD --> REFRESH
-REFRESH --> FETCH
-FETCH --> STORE
-```
+</details>
 
----
+<details>
+<summary><strong>Polling Worker</strong></summary>
 
-## 6.3 Preparation Job
+- Periodically checks for updates
+- Triggers ingestion flows
 
-```mermaid
-flowchart TB
+</details>
 
-LOAD["Load Raw Data"]
-AGG["Aggregate Metrics"]
-FEATURES["Compute Features"]
-STORE["Store Prepared Data"]
+<details>
+<summary><strong>Ingestion Function</strong></summary>
 
-LOAD --> AGG
-AGG --> FEATURES
-FEATURES --> STORE
-```
+- Fetches raw data from YouTube
+- Stores initial datasets
 
----
+</details>
 
-## 6.4 Digestion Function
+<details>
+<summary><strong>Preparation Job</strong></summary>
 
-```mermaid
-flowchart TB
+- Normalizes and structures data
+- Prepares for analysis
 
-LOAD["Load Prepared Data"]
-SCORE["Compute Scores"]
-PATTERNS["Detect Patterns"]
-INSIGHTS["Generate Insights"]
-ACTIONS["Generate Actions"]
+</details>
 
-LOAD --> SCORE
-SCORE --> PATTERNS
-PATTERNS --> INSIGHTS
-INSIGHTS --> ACTIONS
-```
+<details>
+<summary><strong>Digestion Function</strong></summary>
+
+- Computes metrics
+- Generates derived data
+
+</details>
 
 ---
 
-# 7. C4 Level 3 — AI Layer
+## 5. AI Layer (C4 Level 3)
 
-```mermaid
-flowchart TB
+<details>
+<summary><strong>AI / LLM Integration</strong></summary>
 
-subgraph LLMService
+### Responsibilities
 
-API["LLM API"]
-PROMPTS["Prompt Builder"]
-CONTEXT["Context Loader"]
+- Generate summaries
+- Answer analytical queries
+- Enrich insights with contextual reasoning
 
-end
-
-subgraph RAGService
-
-EMB["Embedding Generator"]
-RETRIEVE["Retriever"]
-VSTORE["Vector Store"]
-
-end
-
-API --> PROMPTS
-PROMPTS --> CONTEXT
-CONTEXT --> RETRIEVE
-RETRIEVE --> VSTORE
-```
-
-## Responsibilities
-
-* Provide summaries
-* Answer analytical queries
-* Enrich insights with context
+</details>
 
 ---
 
-# 8. C4 Level 4 — Data Model
+## 6. Data Model (C4 Level 4)
 
-```mermaid
-erDiagram
+<details>
+<summary><strong>Data Architecture</strong></summary>
 
-USERS ||--o{ CHANNELS : owns
-CHANNELS ||--o{ VIDEOS : has
-VIDEOS ||--o{ METRICS : has
-CHANNELS ||--o{ INSIGHTS : generates
-INSIGHTS ||--o{ ACTIONS : produces
-CHANNELS ||--o{ SYNC_STATE : tracks
-VIDEOS ||--o{ VIDEO_STATS : aggregates
+- Centralized relational storage (Postgres)
+- Read/write patterns optimized per service
+- Derived data stored for performance
 
-USERS {
-  int id
-}
-
-CHANNELS {
-  int id
-  int user_id
-  string youtube_id
-  string refresh_token
-}
-
-VIDEOS {
-  int id
-  int channel_id
-  string title
-  datetime published_at
-}
-
-METRICS {
-  int video_id
-  int views
-  date date
-}
-
-VIDEO_STATS {
-  int video_id
-  float velocity
-  float performance_score
-}
-
-INSIGHTS {
-  int id
-  int channel_id
-  string type
-  float confidence
-}
-
-ACTIONS {
-  int id
-  int insight_id
-  string action_text
-}
-
-SYNC_STATE {
-  int channel_id
-  datetime last_sync_at
-  datetime next_sync_at
-}
-```
+</details>
 
 ---
 
-# 9. Data Flow Summary
+## 7. Data Flow Summary
 
-```mermaid
-flowchart LR
+<details>
+<summary><strong>End-to-End Flow</strong></summary>
 
-POLL["Polling"]
-INGEST["Ingestion"]
-PREP["Preparation"]
-DIGEST["Digestion"]
-APP["App Service"]
-UI["Frontend"]
+1. User connects channel (OAuth)
+2. Polling worker detects updates
+3. Ingestion fetches raw data
+4. Preparation normalizes data
+5. Digestion computes metrics
+6. App Service evaluates and decides
+7. Insights Service persists results
+8. BFF serves structured UI data
 
-POLL --> INGEST
-INGEST --> PREP
-PREP --> DIGEST
-DIGEST --> APP
-APP --> UI
-```
+</details>
 
 ---
 
-# 10. Architectural Notes
+## 8. Architectural Notes
 
-* BFF is coupled to frontend and handles UI composition
-* Gateway handles routing and cross-cutting concerns
-* App Service is the core decision layer
-* Workers are stateless and event-driven
-* Data is centralized in Postgres
-* AI layer is optional but integrated
+<details>
+<summary><strong>Key Characteristics</strong></summary>
 
----
+- BFF handles session and UI composition
+- Gateway handles routing, auth, and observability
+- App Service is the central decision layer
+- Workers are stateless and async
+- Data is centralized in Postgres
+- AI layer is optional but integrated
 
-# 11. Key Design Decisions
-
-* No Kafka in V1
-* No heavy control plane
-* Serverless for execution only
-* Backend controls orchestration
-* Polling + async ingestion model
+</details>
 
 ---
 
-# 12. Evolution Strategy
+## 9. Key Design Decisions
 
-* Extract Insights Service fully
-* Introduce notification service
-* Expand RAG capabilities
-* Add advanced analytics
+<details>
+<summary><strong>V1 Constraints</strong></summary>
+
+- No Kafka (simplified async model)
+- No heavy control plane
+- Serverless used only for execution
+- Backend orchestrates workflows
+- Polling + async ingestion approach
+
+</details>
 
 ---
+
+## 10. Evolution Strategy
+
+<details>
+<summary><strong>Future Improvements</strong></summary>
+
+- Extract Insights Service fully
+- Introduce notification service
+- Expand RAG capabilities
+- Add advanced analytics
+
+</details>
