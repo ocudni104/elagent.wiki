@@ -40,76 +40,67 @@ External systems:
 ```mermaid
 flowchart TB
 
+%% ===== USER =====
+User["User (Browser)"]
+
 %% ===== EDGE =====
 subgraph EDGE["Edge Layer"]
     WAF["WAF / CDN"]
-    GW["Spring Cloud Gateway"]
 end
 
 %% ===== FRONTEND =====
 subgraph FRONTEND["Frontend"]
-    UI["Astro + Svelte/React"]
-    BFF["Frontend BFF (Astro server)"]
+    UI["Astro + Svelte"]
+    BFF["BFF (Astro Server Endpoints)"]
 end
 
-%% ===== BACKEND =====
-subgraph BACKEND["Backend Services"]
-    APP["App Service (Decision Engine)"]
+%% ===== BACKEND EDGE =====
+subgraph BACKEND_EDGE["Backend Edge"]
+    GW["Spring Cloud Gateway"]
+end
+
+%% ===== SERVICES =====
+subgraph SERVICES["Backend Services"]
+    APP["App Service"]
     CHANNELS["Channel Service"]
     INSIGHTS["Insights Service"]
     AUTH["Auth Service"]
 end
 
-%% ===== AI =====
-subgraph AI["AI Layer"]
-    LLM_SVC["LLM Service"]
-    RAG["RAG Service"]
-end
-
 %% ===== WORKERS =====
 subgraph WORKERS["Async Workers"]
-    POLL["Polling Worker"]
-    INGEST["Ingestion Function"]
-    PREP["Preparation Job"]
-    DIGEST["Digestion Function"]
+    POLL["Polling"]
+    INGEST["Ingestion"]
+    PREP["Preparation"]
+    DIGEST["Digestion"]
 end
 
 %% ===== DATA =====
-subgraph DATA["Data Layer"]
+subgraph DATA["Data"]
     DB[(Postgres)]
-    CACHE[(Redis)]
-    VDB[(Vector DB)]
 end
 
 %% ===== EXTERNAL =====
-subgraph EXT["External Systems"]
-    YT["YouTube API / RSS"]
-    LLM_API["LLM API"]
+subgraph EXT["External"]
+    YT["YouTube API"]
 end
 
+%% FLOW
+
 User --> WAF
-WAF --> GW
-GW --> BFF
-BFF --> UI
+WAF --> UI
+UI --> BFF
 
-BFF --> APP
-BFF --> CHANNELS
-BFF --> INSIGHTS
-BFF --> AUTH
-
-AUTH --> YT
+BFF --> GW
+GW --> APP
+GW --> CHANNELS
+GW --> INSIGHTS
+GW --> AUTH
 
 APP --> DB
 CHANNELS --> DB
 INSIGHTS --> DB
 AUTH --> DB
-
-APP --> CACHE
-
-APP --> LLM_SVC
-LLM_SVC --> LLM_API
-LLM_SVC --> RAG
-RAG --> VDB
 
 POLL --> YT
 INGEST --> YT
