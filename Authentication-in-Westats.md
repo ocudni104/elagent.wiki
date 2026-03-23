@@ -10,11 +10,6 @@ Scope:
 * Token storage and lifecycle
 * Security boundaries and trust model
 
-Out of scope:
-
-* Observability (MDC, tracing, logging)
-* Auditing (covered in a separate SRD)
-
 ---
 
 # **2. Goals**
