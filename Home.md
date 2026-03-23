@@ -1,7 +1,3 @@
-# Westats — Architecture (C4 Model)
-
----
-
 ## 1. System Context (C4 Level 1)
 
 ### Description
@@ -15,8 +11,23 @@ Westats is a platform that:
 
 ### External Systems
 
-- **YouTube** → data source
-- **LLM Provider** → reasoning / NLP
+- **YouTube** → data source  
+- **LLM Provider** → reasoning / NLP  
+
+### Diagram — System Context
+
+```mermaid
+flowchart LR
+    User[User / Browser]
+    Westats[Westats Platform]
+
+    YouTube[YouTube API]
+    LLM[LLM Provider]
+
+    User -->|HTTPS (cookie: sid)| Westats
+    Westats --> YouTube
+    Westats --> LLM
+````
 
 ---
 
@@ -24,12 +35,69 @@ Westats is a platform that:
 
 ### Description
 
-- **WAF** → traffic filtering and protection
-- **Gateway** → routing + cross-cutting concerns (auth, JWT, observability)
-- **BFF** → frontend adapter (session, UI shaping)
-- **Backend Services** → domain logic
-- **Workers** → async processing
-- **AI Layer** → optional intelligence augmentation
+* **WAF** → traffic filtering
+* **Gateway** → routing, auth, JWT issuance, observability entry
+* **BFF** → session handling, UI adaptation
+* **Services** → domain logic
+* **Workers** → async processing
+* **AI Layer** → optional intelligence
+* **Redis + Postgres** → session + data storage
+
+### Diagram — Container Architecture (Auth + Observability Aligned)
+
+```mermaid
+flowchart LR
+    Browser[Browser]
+
+    WAF[WAF]
+    Gateway[Gateway\n(Auth + JWT + Trace Entry)]
+    BFF[BFF\n(Session + UI)]
+
+    Redis[(Redis\nSession Cache)]
+    Postgres[(Postgres\nSource of Truth)]
+
+    App[App Service]
+    Channel[Channel Service]
+    Insights[Insights Service]
+
+    Workers[Workers]
+    AI[AI Layer]
+
+    YouTube[YouTube API]
+    LLM[LLM Provider]
+
+    %% Entry
+    Browser -->|sid cookie + trace headers| WAF
+    WAF --> Gateway
+    Gateway --> BFF
+
+    %% Session
+    BFF -->|read/write session| Redis
+    BFF -->|refresh + persistence| Postgres
+
+    %% Service calls
+    BFF -->|request + JWT + trace_id| App
+    BFF --> Channel
+    BFF --> Insights
+
+    %% Internal validation
+    App -->|validate JWT| App
+    Channel -->|validate JWT| Channel
+    Insights -->|validate JWT| Insights
+
+    %% Data
+    App --> Postgres
+    Channel --> Postgres
+    Insights --> Postgres
+
+    %% Async
+    Workers --> Postgres
+    Workers --> YouTube
+
+    %% AI
+    App --> AI
+    AI --> LLM
+```
 
 ---
 
@@ -40,11 +108,16 @@ Westats is a platform that:
 
 ### Responsibilities
 
-- Aggregate data from multiple services
-- Apply domain rules
-- Prioritize actions
-- Decide user-facing outputs
-- Trigger ingestion/digestion workflows
+* Aggregate data from services
+* Apply domain rules
+* Prioritize actions
+* Decide user-facing outputs
+* Trigger async workflows
+
+### Observability
+
+* Consumes `trace_id` from headers
+* Rebuilds MDC from JWT + headers
 
 </details>
 
@@ -55,10 +128,15 @@ Westats is a platform that:
 
 ### Responsibilities
 
-- Manage connected channels
-- Store OAuth tokens
-- Handle token refresh
-- Track synchronization state
+* Manage channels
+* Store OAuth tokens
+* Handle refresh
+* Track sync state
+
+### Auth
+
+* Uses stored refresh tokens (server-side only)
+* Never exposes tokens externally
 
 </details>
 
@@ -69,9 +147,12 @@ Westats is a platform that:
 
 ### Responsibilities
 
-- Persist insights and actions
-- Serve read-optimized data
-- Build card representations
+* Persist insights/actions
+* Serve read models
+
+### Observability
+
+* Correlates responses via `trace_id`
 
 </details>
 
@@ -79,90 +160,89 @@ Westats is a platform that:
 
 ## 4. Async Processing Layer (C4 Level 3)
 
-<details>
-<summary><strong>Workers Overview</strong></summary>
+### Diagram — Async Processing (Trace Propagation)
 
-Workers are stateless and event-driven components responsible for data processing.
+```mermaid
+flowchart LR
+    Polling[Polling Worker]
+    Ingestion[Ingestion Function]
+    Preparation[Preparation Job]
+    Digestion[Digestion Function]
 
-</details>
+    YouTube[YouTube API]
+    DB[(Postgres)]
 
-<details>
-<summary><strong>Polling Worker</strong></summary>
+    Polling -->|trace_id| Ingestion
+    Ingestion --> YouTube
+    Ingestion --> DB
 
-- Periodically checks for updates
-- Triggers ingestion flows
-
-</details>
-
-<details>
-<summary><strong>Ingestion Function</strong></summary>
-
-- Fetches raw data from YouTube
-- Stores initial datasets
-
-</details>
-
-<details>
-<summary><strong>Preparation Job</strong></summary>
-
-- Normalizes and structures data
-- Prepares for analysis
-
-</details>
-
-<details>
-<summary><strong>Digestion Function</strong></summary>
-
-- Computes metrics
-- Generates derived data
-
-</details>
+    DB --> Preparation
+    Preparation --> Digestion
+    Digestion --> DB
+```
 
 ---
 
 ## 5. AI Layer (C4 Level 3)
 
-<details>
-<summary><strong>AI / LLM Integration</strong></summary>
+### Diagram — AI Integration
 
-### Responsibilities
+```mermaid
+flowchart LR
+    App[App Service]
+    AI[AI Layer]
+    LLM[LLM Provider]
 
-- Generate summaries
-- Answer analytical queries
-- Enrich insights with contextual reasoning
-
-</details>
+    App -->|context + trace_id| AI
+    AI --> LLM
+    LLM --> AI
+    AI --> App
+```
 
 ---
 
 ## 6. Data Model (C4 Level 4)
 
-<details>
-<summary><strong>Data Architecture</strong></summary>
+### Diagram — Core Entities
 
-- Centralized relational storage (Postgres)
-- Read/write patterns optimized per service
-- Derived data stored for performance
-
-</details>
+```mermaid
+erDiagram
+    USERS ||--o{ CHANNELS : owns
+    CHANNELS ||--o{ VIDEOS : has
+    VIDEOS ||--o{ METRICS : produces
+    CHANNELS ||--o{ INSIGHTS : generates
+    INSIGHTS ||--o{ ACTIONS : produces
+```
 
 ---
 
-## 7. Data Flow Summary
+## 7. End-to-End Flow (Auth + Data + Observability)
 
-<details>
-<summary><strong>End-to-End Flow</strong></summary>
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant B as Browser
+    participant G as Gateway
+    participant R as Redis
+    participant S as Service
+    participant DB as Postgres
 
-1. User connects channel (OAuth)
-2. Polling worker detects updates
-3. Ingestion fetches raw data
-4. Preparation normalizes data
-5. Digestion computes metrics
-6. App Service evaluates and decides
-7. Insights Service persists results
-8. BFF serves structured UI data
+    U->>B: Action
+    B->>G: request (sid + trace_id)
 
-</details>
+    G->>R: validate session
+    R-->>G: user_id
+
+    G->>G: issue JWT + propagate trace_id
+
+    G->>S: request (JWT + trace_id)
+    S->>S: validate JWT + rebuild MDC
+
+    S->>DB: read/write
+    S-->>G: response
+
+    G-->>B: response
+```
 
 ---
 
@@ -171,12 +251,13 @@ Workers are stateless and event-driven components responsible for data processin
 <details>
 <summary><strong>Key Characteristics</strong></summary>
 
-- BFF handles session and UI composition
-- Gateway handles routing, auth, and observability
-- App Service is the central decision layer
-- Workers are stateless and async
-- Data is centralized in Postgres
-- AI layer is optional but integrated
+* BFF handles session (server-side)
+* Gateway is auth + observability entry point
+* JWT used only internally
+* Redis = active sessions (TTL)
+* Postgres = persistence
+* Trace context flows across all services
+* MDC rebuilt per service
 
 </details>
 
@@ -187,11 +268,11 @@ Workers are stateless and event-driven components responsible for data processin
 <details>
 <summary><strong>V1 Constraints</strong></summary>
 
-- No Kafka (simplified async model)
-- No heavy control plane
-- Serverless used only for execution
-- Backend orchestrates workflows
-- Polling + async ingestion approach
+* No Kafka
+* No heavy control plane
+* Serverless for execution only
+* Backend orchestrates flows
+* Polling + async ingestion
 
 </details>
 
@@ -202,9 +283,13 @@ Workers are stateless and event-driven components responsible for data processin
 <details>
 <summary><strong>Future Improvements</strong></summary>
 
-- Extract Insights Service fully
-- Introduce notification service
-- Expand RAG capabilities
-- Add advanced analytics
+* Token exchange (service-scoped JWT)
+* OpenTelemetry adoption (traceparent)
+* Event-driven pipeline (Kafka / queue)
+* Advanced analytics layer
+* Notification system
 
 </details>
+
+
+
